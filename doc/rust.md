@@ -1038,6 +1038,8 @@ let restored = TidesDB::open(Config::new("./mydb-backup"))?;
 
 Writes a consistent, directly openable copy of the database into the directory, which must be absent or empty. A non-empty directory is refused with `ErrorCode::Io`; the parent directory must already exist.
 
+The backup cuts between complete transactions, so it briefly holds commits. A commit or a prepare held past the wait bound returns `ErrorCode::Locked` and has aborted its transaction, as a conflict does, so the whole transaction is what is retried. A `commit_prepared` held the same way leaves the transaction prepared and can be called again.
+
 ### Runtime Configuration Updates
 
 ```rust
@@ -1470,7 +1472,7 @@ match txn.get(&cf, b"key") {
 | `MemoryLimit` | -9 | Memory limit exceeded |
 | `InvalidDb` | -10 | Invalid database handle, or the database is closing |
 | `Unknown` | -11 | Unknown error; also what `ErrorCode::from_code` returns for an unrecognised code |
-| `Locked` | -12 | Transient contention: nothing was written, retry. Never means absence or data loss. Also returned when opening a directory another handle has open |
+| `Locked` | -12 | Transient contention: nothing was written, retry. Never means absence or data loss. Also returned when opening a directory another handle has open. A commit or a prepare that returns it behind a backup has ended its transaction, so the whole transaction is retried |
 | `ReadOnly` | -13 | Read-only database; defined by TidesDB 10 but not returned by any operation |
 | `TxnExpired` | -14 | The transaction outlived its timeout and was aborted |
 | `NoSpace` | -15 | The device or filesystem is out of space; retrying succeeds once space is freed |
