@@ -440,6 +440,27 @@ Reads are only recorded at `RepeatableRead` and `Serializable`; at weaker levels
 
 `get_notrack` and `contains` are meant for existence probes, such as uniqueness checks, that should not add to the transaction's read set (and so cannot cause a conflict at `RepeatableRead` or `Serializable`).
 
+### Reading the Latest Version
+
+At `Snapshot` isolation a transaction reads from its snapshot, and a write it commits is checked against every version committed after that snapshot. A caller that holds its own lock on a key, such as a SQL layer doing a locking read, can instead read the newest committed version and have the write checked from there.
+
+| Method | Returns | Notes |
+|--------|---------|-------|
+| `get_latest(&cf, key)` | `Result<(Option<Vec<u8>>, u64)>` | The newest committed value (`None` when absent) and the sequence to pass to `set_write_base`. The transaction's own write is returned as in `get`. Below `Snapshot` this is `get` with a sequence of 0 |
+| `set_write_base(&cf, key, base)` | `Result<()>` | Checks the write of `key` at commit against versions committed after `base` instead of after the snapshot. Below `Snapshot` it does nothing |
+
+The lowest base noted for a key is kept, it is capped at the first `get_latest` of the key, and a rollback to a savepoint drops the bases noted after it. A base is also valid for a key every writer commits together with such a key, such as a row's index entries. A base above what has committed returns `InvalidArgs`.
+
+```rust
+let mut txn = db.begin_transaction_with_isolation(IsolationLevel::Snapshot)?;
+// the caller already holds its own lock on b"row:7"
+let (current, seq) = txn.get_latest(&cf, b"row:7")?;
+let next = current.map_or(1, |v| v[0] + 1);
+txn.put(&cf, b"row:7", &[next])?;
+txn.set_write_base(&cf, b"row:7", seq)?;
+txn.commit()?;
+```
+
 ```rust
 let txn = db.begin_transaction()?;
 if !txn.contains(&cf, b"user:42")? {

@@ -473,6 +473,22 @@ unsafe extern "C" {
         value: *mut *mut u8,
         value_size: *mut size_t,
     ) -> c_int;
+    pub fn tidesdb_txn_get_latest(
+        txn: *mut tidesdb_txn_t,
+        cf: *mut tidesdb_column_family_t,
+        key: *const u8,
+        key_size: size_t,
+        value: *mut *mut u8,
+        value_size: *mut size_t,
+        seq: *mut u64,
+    ) -> c_int;
+    pub fn tidesdb_txn_set_write_base(
+        txn: *mut tidesdb_txn_t,
+        cf: *mut tidesdb_column_family_t,
+        key: *const u8,
+        key_size: size_t,
+        base: u64,
+    ) -> c_int;
     pub fn tidesdb_txn_read_snapshot(txn: *const tidesdb_txn_t) -> u64;
     pub fn tidesdb_txn_contains(
         txn: *mut tidesdb_txn_t,

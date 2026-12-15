@@ -740,6 +740,96 @@ fn test_snapshot_isolation_write_conflict() {
 }
 
 #[test]
+fn test_get_latest_reads_past_the_snapshot() {
+    let (db, _dir) = create_test_db();
+    let cf = create_cf(&db, "cf");
+    put_all(&db, &cf, &[(b"k", b"old")]);
+
+    let txn = db
+        .begin_transaction_with_isolation(IsolationLevel::Snapshot)
+        .unwrap();
+    assert_eq!(txn.get(&cf, b"k").unwrap(), b"old");
+    put_all(&db, &cf, &[(b"k", b"new")]);
+
+    assert_eq!(txn.get(&cf, b"k").unwrap(), b"old");
+    let (value, seq) = txn.get_latest(&cf, b"k").unwrap();
+    assert_eq!(value.as_deref(), Some(&b"new"[..]));
+    assert!(seq > txn.read_snapshot());
+
+    let (missing, _) = txn.get_latest(&cf, b"absent").unwrap();
+    assert!(missing.is_none());
+}
+
+#[test]
+fn test_get_latest_returns_own_write() {
+    let (db, _dir) = create_test_db();
+    let cf = create_cf(&db, "cf");
+    put_all(&db, &cf, &[(b"k", b"old")]);
+
+    let txn = db
+        .begin_transaction_with_isolation(IsolationLevel::Snapshot)
+        .unwrap();
+    txn.put(&cf, b"k", b"mine").unwrap();
+    let (value, _) = txn.get_latest(&cf, b"k").unwrap();
+    assert_eq!(value.as_deref(), Some(&b"mine"[..]));
+}
+
+#[test]
+fn test_set_write_base_validates_from_the_latest_read() {
+    let (db, _dir) = create_test_db();
+    let cf = create_cf(&db, "cf");
+    put_all(&db, &cf, &[(b"k", b"0")]);
+
+    let mut txn = db
+        .begin_transaction_with_isolation(IsolationLevel::Snapshot)
+        .unwrap();
+    assert_eq!(txn.get(&cf, b"k").unwrap(), b"0");
+    put_all(&db, &cf, &[(b"k", b"1")]);
+
+    let (value, seq) = txn.get_latest(&cf, b"k").unwrap();
+    assert_eq!(value.as_deref(), Some(&b"1"[..]));
+    txn.put(&cf, b"k", b"2").unwrap();
+    txn.set_write_base(&cf, b"k", seq).unwrap();
+    txn.commit().unwrap();
+
+    let check = db.begin_transaction().unwrap();
+    assert_eq!(check.get(&cf, b"k").unwrap(), b"2");
+}
+
+#[test]
+fn test_set_write_base_still_conflicts_after_the_base() {
+    let (db, _dir) = create_test_db();
+    let cf = create_cf(&db, "cf");
+    put_all(&db, &cf, &[(b"k", b"0")]);
+
+    let mut txn = db
+        .begin_transaction_with_isolation(IsolationLevel::Snapshot)
+        .unwrap();
+    put_all(&db, &cf, &[(b"k", b"1")]);
+    let (_, seq) = txn.get_latest(&cf, b"k").unwrap();
+    put_all(&db, &cf, &[(b"k", b"2")]);
+
+    txn.put(&cf, b"k", b"3").unwrap();
+    txn.set_write_base(&cf, b"k", seq).unwrap();
+    let err = txn.commit().unwrap_err();
+    assert!(err.is_conflict(), "{err}");
+}
+
+#[test]
+fn test_set_write_base_refuses_a_base_above_what_committed() {
+    let (db, _dir) = create_test_db();
+    let cf = create_cf(&db, "cf");
+    put_all(&db, &cf, &[(b"k", b"0")]);
+
+    let txn = db
+        .begin_transaction_with_isolation(IsolationLevel::Snapshot)
+        .unwrap();
+    txn.put(&cf, b"k", b"1").unwrap();
+    let err = txn.set_write_base(&cf, b"k", u64::MAX).unwrap_err();
+    assert_eq!(err.code(), Some(ErrorCode::InvalidArgs), "{err}");
+}
+
+#[test]
 fn test_begin_transaction_cf_uses_family_isolation() {
     let (db, _dir) = create_test_db();
     db.create_column_family(
