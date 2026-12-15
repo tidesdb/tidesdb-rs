@@ -52,6 +52,9 @@ pub enum ErrorCode {
     TxnAborted,
     /// The requested point in time is no longer reconstructable
     TooOld,
+    /// The database was opened by a process running as root, which is refused on POSIX
+    /// systems; open it as an unprivileged user
+    RootExecution,
 }
 
 impl ErrorCode {
@@ -74,6 +77,7 @@ impl ErrorCode {
             ffi::TDB_ERR_NO_SPACE => ErrorCode::NoSpace,
             ffi::TDB_ERR_TXN_ABORTED => ErrorCode::TxnAborted,
             ffi::TDB_ERR_TOO_OLD => ErrorCode::TooOld,
+            ffi::TDB_ERR_ROOT_EXECUTION => ErrorCode::RootExecution,
             _ => ErrorCode::Unknown,
         }
     }
@@ -98,6 +102,7 @@ impl ErrorCode {
             ErrorCode::NoSpace => ffi::TDB_ERR_NO_SPACE,
             ErrorCode::TxnAborted => ffi::TDB_ERR_TXN_ABORTED,
             ErrorCode::TooOld => ffi::TDB_ERR_TOO_OLD,
+            ErrorCode::RootExecution => ffi::TDB_ERR_ROOT_EXECUTION,
         }
     }
 }

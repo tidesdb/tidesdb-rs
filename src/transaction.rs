@@ -213,6 +213,61 @@ impl<'db> Transaction<'db> {
         Ok(unsafe { take_c_buffer(value_ptr, value_len) })
     }
 
+    /// Reads the newest committed version of a key instead of the snapshot's, for a caller
+    /// that holds its own lock on the key. The transaction's own write is returned as in
+    /// [`get`](Self::get). Below [`IsolationLevel::Snapshot`] this is [`get`](Self::get) with
+    /// a sequence of 0.
+    ///
+    /// Returns the value, `None` when the key is absent, and the sequence to pass to
+    /// [`set_write_base`](Self::set_write_base). The sequence is returned for an absent key
+    /// too. For a key this transaction already wrote, it is the sequence that write is
+    /// already checked from.
+    pub fn get_latest(&self, cf: &ColumnFamily<'_>, key: &[u8]) -> Result<(Option<Vec<u8>>, u64)> {
+        let mut value_ptr: *mut u8 = ptr::null_mut();
+        let mut value_len: usize = 0;
+        let mut seq: u64 = 0;
+        let result = unsafe {
+            ffi::tidesdb_txn_get_latest(
+                self.txn(),
+                self.cf_ptr(cf)?,
+                key_ptr(key),
+                key.len(),
+                &mut value_ptr,
+                &mut value_len,
+                &mut seq,
+            )
+        };
+        match result {
+            ffi::TDB_SUCCESS => Ok((Some(unsafe { take_c_buffer(value_ptr, value_len) }), seq)),
+            ffi::TDB_ERR_NOT_FOUND => Ok((None, seq)),
+            code => Err(Error::from_code(code, "failed to get latest value")),
+        }
+    }
+
+    /// After writing a key from a [`get_latest`](Self::get_latest) read, checks the write at
+    /// commit against versions committed after `base` instead of after the snapshot.
+    ///
+    /// Also valid for a key every writer commits together with such a key, such as a row's
+    /// index entries. The lowest base for a key is kept, it is capped at the first
+    /// [`get_latest`](Self::get_latest) of the key, and a rollback to a savepoint drops the
+    /// bases noted after it. Below [`IsolationLevel::Snapshot`] this does nothing.
+    ///
+    /// Returns [`ErrorCode::InvalidArgs`](crate::ErrorCode::InvalidArgs) for a base above
+    /// what has committed. [`ErrorCode::Memory`](crate::ErrorCode::Memory) aborts the
+    /// transaction.
+    pub fn set_write_base(&self, cf: &ColumnFamily<'_>, key: &[u8], base: u64) -> Result<()> {
+        let result = unsafe {
+            ffi::tidesdb_txn_set_write_base(
+                self.txn(),
+                self.cf_ptr(cf)?,
+                key_ptr(key),
+                key.len(),
+                base,
+            )
+        };
+        check_result(result, "failed to set write base")
+    }
+
     /// Reads a key's expiry, as an absolute Unix timestamp in seconds. `Ok(None)` means the
     /// key exists and never expires.
     pub fn get_expiry(&self, cf: &ColumnFamily<'_>, key: &[u8]) -> Result<Option<i64>> {

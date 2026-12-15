@@ -26,7 +26,7 @@ pub type time_t = i64;
 pub type time_t = i32;
 
 /// The TidesDB release these bindings were written against.
-pub const TIDESDB_VERSION: &str = "10.2.1";
+pub const TIDESDB_VERSION: &str = "10.3.0";
 
 // ===== enums =====
 
@@ -97,6 +97,7 @@ pub const TDB_ERR_TXN_EXPIRED: c_int = -14;
 pub const TDB_ERR_NO_SPACE: c_int = -15;
 pub const TDB_ERR_TXN_ABORTED: c_int = -16;
 pub const TDB_ERR_TOO_OLD: c_int = -17;
+pub const TDB_ERR_ROOT_EXECUTION: c_int = -18;
 
 // ===== configuration limits =====
 
@@ -471,6 +472,22 @@ unsafe extern "C" {
         key_size: size_t,
         value: *mut *mut u8,
         value_size: *mut size_t,
+    ) -> c_int;
+    pub fn tidesdb_txn_get_latest(
+        txn: *mut tidesdb_txn_t,
+        cf: *mut tidesdb_column_family_t,
+        key: *const u8,
+        key_size: size_t,
+        value: *mut *mut u8,
+        value_size: *mut size_t,
+        seq: *mut u64,
+    ) -> c_int;
+    pub fn tidesdb_txn_set_write_base(
+        txn: *mut tidesdb_txn_t,
+        cf: *mut tidesdb_column_family_t,
+        key: *const u8,
+        key_size: size_t,
+        base: u64,
     ) -> c_int;
     pub fn tidesdb_txn_read_snapshot(txn: *const tidesdb_txn_t) -> u64;
     pub fn tidesdb_txn_contains(

@@ -13,7 +13,7 @@ If you want to download the source of this document, you can find it [here](http
 
 ## Getting Started
 
-The `tidesdb` crate provides safe Rust bindings for TidesDB, an embeddable key-value storage engine based on a log-structured merge-tree. This release (crate 1.0.0) binds and bundles **TidesDB 10.2.1**.
+The `tidesdb` crate provides safe Rust bindings for TidesDB, an embeddable key-value storage engine based on a log-structured merge-tree. This release (crate 1.1.0) binds and bundles **TidesDB 10.3.0**.
 
 ### Versioning
 
@@ -36,17 +36,17 @@ Two constants report what you got:
 
 ```rust
 // the release the bindings were written against and the bundled source is pinned to
-assert_eq!(tidesdb::TIDESDB_VERSION, "10.2.1");
+assert_eq!(tidesdb::TIDESDB_VERSION, "10.3.0");
 // the release actually linked: the bundled one, or a system install (see below)
 println!("linked TidesDB {}", tidesdb::TIDESDB_LINKED_VERSION);
 ```
 
-The build script enforces the mapping. A system TidesDB of another major (or older than 10.2.1) is never linked: the build prints a warning saying so and builds the bundled release instead, for example:
+The build script enforces the mapping. A system TidesDB of another major (or older than 10.3.0) is never linked: the build prints a warning saying so and builds the bundled release instead, for example:
 
 ```text
-warning: tidesdb@1.0.0: Ignoring the system TidesDB 11.0.0 found via pkg-config: tidesdb crate 1.0.0
-binds TidesDB 10.x (at least 10.2.1). Crate 1.x maps to TidesDB 10.x, crate 2.x to TidesDB 11.x.
-Building the bundled TidesDB 10.2.1 instead.
+warning: tidesdb@1.1.0: Ignoring the system TidesDB 11.0.0 found via pkg-config: tidesdb crate 1.1.0
+binds TidesDB 10.x (at least 10.3.0). Crate 1.x maps to TidesDB 10.x, crate 2.x to TidesDB 11.x.
+Building the bundled TidesDB 10.3.0 instead.
 ```
 
 ### Prerequisites
@@ -128,9 +128,9 @@ The allocator is linked into your binary as a shared library and replaces `mallo
 
 The build script (`build.rs`) links one TidesDB 10.x release:
 
-1. **Version mapping check** · The crate major and the pinned TidesDB release must agree (crate 1.x, TidesDB 10.x), and the bundled source must be the pinned release (10.2.1); otherwise the build stops with an error naming the mismatch.
-2. **pkg-config check** · If `pkg-config` finds a TidesDB installed on the system that is **10.x and at least 10.2.1**, it is linked and nothing is built. A newer 10.x is linked with a warning that the bindings were written against 10.2.1. Any other version is ignored with the warning shown under [Versioning](#versioning). TidesDB's own CMake install does not write a `tidesdb.pc` file, so this applies only when a package (or you) provides one. Set the `TIDESDB_NO_PKG_CONFIG` environment variable to skip this check and always build the bundled source.
-3. **Bundled source** · Otherwise the TidesDB source in the crate's `tidesdb/` directory (a git submodule pinned to the 10.2.1 release, shipped inside the published crate) is built with CMake as a static library and linked into your binary. The `snappy`, `lz4` and `zstd` features are passed to the CMake build explicitly.
+1. **Version mapping check** · The crate major and the pinned TidesDB release must agree (crate 1.x, TidesDB 10.x), and the bundled source must be the pinned release (10.3.0); otherwise the build stops with an error naming the mismatch.
+2. **pkg-config check** · If `pkg-config` finds a TidesDB installed on the system that is **10.x and at least 10.3.0**, it is linked and nothing is built. A newer 10.x is linked with a warning that the bindings were written against 10.3.0. Any other version is ignored with the warning shown under [Versioning](#versioning). TidesDB's own CMake install does not write a `tidesdb.pc` file, so this applies only when a package (or you) provides one. Set the `TIDESDB_NO_PKG_CONFIG` environment variable to skip this check and always build the bundled source.
+3. **Bundled source** · Otherwise the TidesDB source in the crate's `tidesdb/` directory (a git submodule pinned to the 10.3.0 release, shipped inside the published crate) is built with CMake as a static library and linked into your binary. The `snappy`, `lz4` and `zstd` features are passed to the CMake build explicitly.
 
 ```bash
 # Always build the bundled source, even if a matching TidesDB is installed
@@ -151,7 +151,7 @@ cargo build --release
 cargo test
 ```
 
-If the submodule is missing, the build fails with a message telling you to run `git submodule update --init` (or to install TidesDB 10.x with a pkg-config file). If the submodule is checked out at a different release, the build fails and tells you to check out `v10.2.1`.
+If the submodule is missing, the build fails with a message telling you to run `git submodule update --init` (or to install TidesDB 10.x with a pkg-config file). If the submodule is checked out at a different release, the build fails and tells you to check out `v10.3.0`.
 
 **Using directly from GitHub in your Cargo.toml**
 
@@ -171,13 +171,13 @@ includedir=${prefix}/include
 
 Name: tidesdb
 Description: TidesDB storage engine
-Version: 10.2.1
+Version: 10.3.0
 Libs: -L${libdir} -ltidesdb -lpthread
 Cflags: -I${includedir}
 ```
 
 ```bash
-# The installed library must be TidesDB 10.x, at least 10.2.1
+# The installed library must be TidesDB 10.x, at least 10.3.0
 export PKG_CONFIG_PATH="/custom/path/lib/pkgconfig:$PKG_CONFIG_PATH"
 cargo build
 ```
@@ -439,6 +439,27 @@ match txn.get(&cf, b"missing") {
 Reads are only recorded at `RepeatableRead` and `Serializable`; at weaker levels nothing is tracked.
 
 `get_notrack` and `contains` are meant for existence probes, such as uniqueness checks, that should not add to the transaction's read set (and so cannot cause a conflict at `RepeatableRead` or `Serializable`).
+
+### Reading the Latest Version
+
+At `Snapshot` isolation a transaction reads from its snapshot, and a write it commits is checked against every version committed after that snapshot. A caller that holds its own lock on a key, such as a SQL layer doing a locking read, can instead read the newest committed version and have the write checked from there.
+
+| Method | Returns | Notes |
+|--------|---------|-------|
+| `get_latest(&cf, key)` | `Result<(Option<Vec<u8>>, u64)>` | The newest committed value (`None` when absent) and the sequence to pass to `set_write_base`. The transaction's own write is returned as in `get`. Below `Snapshot` this is `get` with a sequence of 0 |
+| `set_write_base(&cf, key, base)` | `Result<()>` | Checks the write of `key` at commit against versions committed after `base` instead of after the snapshot. Below `Snapshot` it does nothing |
+
+The lowest base noted for a key is kept, it is capped at the first `get_latest` of the key, and a rollback to a savepoint drops the bases noted after it. A base is also valid for a key every writer commits together with such a key, such as a row's index entries. A base above what has committed returns `InvalidArgs`.
+
+```rust
+let mut txn = db.begin_transaction_with_isolation(IsolationLevel::Snapshot)?;
+// the caller already holds its own lock on b"row:7"
+let (current, seq) = txn.get_latest(&cf, b"row:7")?;
+let next = current.map_or(1, |v| v[0] + 1);
+txn.put(&cf, b"row:7", &[next])?;
+txn.set_write_base(&cf, b"row:7", seq)?;
+txn.commit()?;
+```
 
 ```rust
 let txn = db.begin_transaction()?;
@@ -1370,7 +1391,7 @@ A numeric field set to `0` is resolved to the library default at open for the th
 | `memtable_idle_flush_seconds(secs)` | `i32` | 30 | Seconds the active memtable may sit unwritten before it is rotated (0 = never) |
 | `txn_timeout_seconds(secs)` | `i64` | 0 | Seconds a transaction may stay active before its next operation expires it (0 = no timeout); override per transaction with `set_timeout` |
 
-The defaults listed are those of TidesDB 10.2.1 and are read from the library at runtime.
+The defaults listed are those of TidesDB 10.3.0 and are read from the library at runtime.
 
 ## Column Family Configuration Reference
 
@@ -1455,6 +1476,7 @@ match txn.get(&cf, b"key") {
 | `NoSpace` | -15 | The device or filesystem is out of space; retrying succeeds once space is freed |
 | `TxnAborted` | -16 | The transaction was aborted from another thread with `AbortHandle::request_abort` |
 | `TooOld` | -17 | The requested point in time is no longer reconstructable |
+| `RootExecution` | -18 | The database was opened by a process running as root, refused on POSIX systems |
 
 ## Complete Example
 
@@ -1565,7 +1587,7 @@ With `Arc<TidesDB>` and `std::thread::spawn`, look up the column family inside e
 
 ### `tidesdb::TIDESDB_VERSION`
 
-The TidesDB C library release this crate binds and bundles (`"10.2.1"`). See [Versioning](#versioning).
+The TidesDB C library release this crate binds and bundles (`"10.3.0"`). See [Versioning](#versioning).
 
 ### `tidesdb::TIDESDB_LINKED_VERSION`
 
