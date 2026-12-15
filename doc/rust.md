@@ -13,7 +13,7 @@ If you want to download the source of this document, you can find it [here](http
 
 ## Getting Started
 
-The `tidesdb` crate provides safe Rust bindings for TidesDB, an embeddable key-value storage engine based on a log-structured merge-tree. This release (crate 1.0.0) binds and bundles **TidesDB 10.3.0**.
+The `tidesdb` crate provides safe Rust bindings for TidesDB, an embeddable key-value storage engine based on a log-structured merge-tree. This release (crate 1.1.0) binds and bundles **TidesDB 10.3.0**.
 
 ### Versioning
 
@@ -44,7 +44,7 @@ println!("linked TidesDB {}", tidesdb::TIDESDB_LINKED_VERSION);
 The build script enforces the mapping. A system TidesDB of another major (or older than 10.3.0) is never linked: the build prints a warning saying so and builds the bundled release instead, for example:
 
 ```text
-warning: tidesdb@1.0.0: Ignoring the system TidesDB 11.0.0 found via pkg-config: tidesdb crate 1.0.0
+warning: tidesdb@1.1.0: Ignoring the system TidesDB 11.0.0 found via pkg-config: tidesdb crate 1.1.0
 binds TidesDB 10.x (at least 10.3.0). Crate 1.x maps to TidesDB 10.x, crate 2.x to TidesDB 11.x.
 Building the bundled TidesDB 10.3.0 instead.
 ```
