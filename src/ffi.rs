@@ -26,7 +26,7 @@ pub type time_t = i64;
 pub type time_t = i32;
 
 /// The TidesDB release these bindings were written against.
-pub const TIDESDB_VERSION: &str = "10.2.1";
+pub const TIDESDB_VERSION: &str = "10.3.0";
 
 // ===== enums =====
 

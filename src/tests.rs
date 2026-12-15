@@ -60,7 +60,7 @@ fn now_secs() -> i64 {
 
 #[test]
 fn test_version_constant() {
-    assert_eq!(TIDESDB_VERSION, "10.2.1");
+    assert_eq!(TIDESDB_VERSION, "10.3.0");
 }
 
 #[test]

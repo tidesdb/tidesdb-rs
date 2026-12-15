@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 
 /// The TidesDB release the bindings in src/ffi.rs were written against and the submodule is
 /// pinned to. Must match `TIDESDB_VERSION` in src/ffi.rs.
-const TIDESDB_VERSION: &str = "10.2.1";
+const TIDESDB_VERSION: &str = "10.3.0";
 
 /// Crate major N binds TidesDB major N + this.
 const TIDESDB_MAJOR_OFFSET: u64 = 9;
