@@ -1455,6 +1455,7 @@ match txn.get(&cf, b"key") {
 | `NoSpace` | -15 | The device or filesystem is out of space; retrying succeeds once space is freed |
 | `TxnAborted` | -16 | The transaction was aborted from another thread with `AbortHandle::request_abort` |
 | `TooOld` | -17 | The requested point in time is no longer reconstructable |
+| `RootExecution` | -18 | The database was opened by a process running as root, refused on POSIX systems |
 
 ## Complete Example
 

@@ -97,6 +97,7 @@ pub const TDB_ERR_TXN_EXPIRED: c_int = -14;
 pub const TDB_ERR_NO_SPACE: c_int = -15;
 pub const TDB_ERR_TXN_ABORTED: c_int = -16;
 pub const TDB_ERR_TOO_OLD: c_int = -17;
+pub const TDB_ERR_ROOT_EXECUTION: c_int = -18;
 
 // ===== configuration limits =====
 

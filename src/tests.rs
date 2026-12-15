@@ -1604,7 +1604,7 @@ fn test_encoding_stats() {
 
 #[test]
 fn test_error_codes_roundtrip() {
-    for code in -17..=-1 {
+    for code in -18..=-1 {
         let ec = ErrorCode::from_code(code);
         assert_eq!(ec.code(), code, "{ec:?}");
         assert!(!ec.to_string().is_empty());
@@ -1614,6 +1614,7 @@ fn test_error_codes_roundtrip() {
     assert_eq!(ErrorCode::from_code(-15), ErrorCode::NoSpace);
     assert_eq!(ErrorCode::from_code(-16), ErrorCode::TxnAborted);
     assert_eq!(ErrorCode::from_code(-17), ErrorCode::TooOld);
+    assert_eq!(ErrorCode::from_code(-18), ErrorCode::RootExecution);
 }
 
 #[test]
