@@ -367,7 +367,9 @@ impl<'db> Transaction<'db> {
     /// Commits the transaction.
     ///
     /// Returns [`ErrorCode::Conflict`](crate::ErrorCode::Conflict) when another transaction
-    /// committed a conflicting write first.
+    /// committed a conflicting write first, and [`ErrorCode::Locked`](crate::ErrorCode::Locked)
+    /// when a [`backup`](crate::TidesDB::backup) held commits past its wait bound. Either
+    /// aborts the transaction, so the whole transaction is what is retried.
     pub fn commit(&mut self) -> Result<()> {
         let result = unsafe { ffi::tidesdb_txn_commit(self.txn()) };
         check_result(result, "failed to commit transaction")
@@ -439,6 +441,10 @@ impl<'db> Transaction<'db> {
     ///
     /// Dropping a prepared transaction without resolving it leaves it in doubt on disk; after
     /// the next open it is listed by [`TidesDB::recover_prepared`].
+    ///
+    /// Returns [`ErrorCode::Locked`](crate::ErrorCode::Locked) when a
+    /// [`backup`](crate::TidesDB::backup) held commits past its wait bound, which aborts the
+    /// transaction as a conflict does.
     pub fn prepare(&mut self, xid: &[u8]) -> Result<()> {
         let result = unsafe { ffi::tidesdb_txn_prepare(self.txn(), xid.as_ptr(), xid.len()) };
         check_result(result, "failed to prepare transaction")
